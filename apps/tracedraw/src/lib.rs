@@ -310,6 +310,8 @@ mod view_motion;
 mod wayland_copy;
 #[cfg(target_arch = "wasm32")]
 mod web;
+#[cfg(target_arch = "wasm32")]
+mod webos;
 #[cfg(any(target_arch = "wasm32", test))]
 mod web_page;
 #[cfg(windows)]
@@ -1008,6 +1010,11 @@ pub(crate) fn frame_mark(name: &'static str) {
 }
 
 impl eframe::App for Shell {
+    #[cfg(target_arch = "wasm32")]
+    fn as_any_mut(&mut self) -> Option<&mut dyn std::any::Any> {
+        Some(self)
+    }
+
     /// Characters the windowing layer lost (input methods on Windows,
     /// #1151) and what Android's on-screen keyboard typed (#1309) join the
     /// frame's input. A graphics tablet's

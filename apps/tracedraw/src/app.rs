@@ -3810,7 +3810,8 @@ impl App {
                 }
             }
         }
-        if crate::files::WEB {
+        #[cfg(target_arch = "wasm32")]
+        if !crate::webos::enabled() {
             app.show_web_notice();
         }
         app
@@ -3835,6 +3836,7 @@ impl App {
     /// Each time the browser version opens: a message that it is the same
     /// Rust program compiled for the browser, what is slower or missing
     /// there, and the way to the desktop app.
+    #[cfg(any(target_arch = "wasm32", test))]
     pub fn show_web_notice(&mut self) {
         self.dialog = crate::ui::dialogs::Dialog::WebNotice;
     }
@@ -8657,6 +8659,10 @@ impl App {
     }
 
     pub fn open_dialog(&mut self) {
+        #[cfg(target_arch = "wasm32")]
+        if crate::webos::request_file("open") {
+            return;
+        }
         Self::open_file_dialog().pick_file(self, |app, p| app.open_path(p));
     }
 
@@ -9407,8 +9413,11 @@ impl App {
                 return;
             }
         }
-        // In a browser every save is a download, so there is no path to
-        // write back to.
+        #[cfg(target_arch = "wasm32")]
+        if crate::webos::request_file(if save_as { "save-as" } else { "save" }) {
+            return;
+        }
+        // In a standalone browser every save is a download.
         if !save_as && !crate::files::WEB {
             if let Some(path) = self.file.clone() {
                 self.save_to(path);
@@ -9486,30 +9495,11 @@ impl App {
                 &previews,
             ))
         } else {
-            // Fonts that came with other drawings go along (text imported
-            // or pasted from them), and, with Embed fonts on, the
-            // installed fonts the text uses whose licence allows it.
             self.backup_before_save(&path);
-            // A plain file of 0.46 or older saves packed (#2849).
-            let version = self
-                .tdraw_version
-                .unwrap_or(tracedraw_core::document::TDRAW_FORMAT_VERSION)
-                .max(tracedraw_core::document::PACKED_VERSION);
-            self.keep_saved_view();
-            let fonts = tracedraw_text::fonts();
-            let carried = fonts.with_carried_fonts(self.engine.document());
-            let doc = if self.tdraw_embed_fonts {
-                fonts.with_embedded_fonts(&carried)
-            } else {
-                std::borrow::Cow::Borrowed(&*carried)
-            };
-            // Written to the file as it is made: the JSON of a large
-            // drawing is several times its size.
-            let result = crate::files::write_with(&path, |w| {
-                doc.write_tdraw_version(w, version)
-                    .map_err(std::io::Error::other)
-            })
-            .map_err(|e| e.to_string());
+            // Written to the file as it is made: a large drawing's JSON
+            // is several times its size.
+            let result = crate::files::write_with(&path, |w| self.write_tdraw_for_save(w))
+                .map_err(|e| e.to_string());
             return self.saved_to(path, result);
         };
         self.backup_before_save(&path);
@@ -9523,6 +9513,27 @@ impl App {
                 crate::i18n::trf("status.saved_mesh_as_colour", &[("n", &meshes.to_string())])
             );
         }
+    }
+
+    /// Serialize a native drawing with the saved view and its carried fonts.
+    pub(crate) fn write_tdraw_for_save(
+        &mut self,
+        writer: impl std::io::Write,
+    ) -> std::io::Result<()> {
+        // A plain file of 0.46 or older saves packed (#2849).
+        let version = self
+            .tdraw_version
+            .unwrap_or(tracedraw_core::document::TDRAW_FORMAT_VERSION)
+            .max(tracedraw_core::document::PACKED_VERSION);
+        self.keep_saved_view();
+        let fonts = tracedraw_text::fonts();
+        let carried = fonts.with_carried_fonts(self.engine.document());
+        let doc = if self.tdraw_embed_fonts {
+            fonts.with_embedded_fonts(&carried)
+        } else {
+            std::borrow::Cow::Borrowed(&*carried)
+        };
+        doc.write_tdraw_version(writer, version).map_err(std::io::Error::other)
     }
 
     /// After writing the drawing to `path`: its state, the status line and

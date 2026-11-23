@@ -6,6 +6,9 @@ use std::collections::BTreeMap;
 use wasm_bindgen::JsCast;
 
 thread_local! {
+    /// Values for this WebOS editor window only. Documents persist through Files.
+    static WORKSPACE_STORAGE: RefCell<BTreeMap<String, String>> =
+        const { RefCell::new(BTreeMap::new()) };
     /// The egui context, so background tasks (file pickers) can ask for a
     /// frame when they finish.
     static CTX: RefCell<Option<egui::Context>> = const { RefCell::new(None) };
@@ -375,6 +378,9 @@ pub fn picker_filters_by_type() -> bool {
 
 /// A value from the browser's local storage.
 pub fn storage_get(key: &str) -> Option<String> {
+    if crate::webos::enabled() {
+        return WORKSPACE_STORAGE.with(|storage| storage.borrow().get(key).cloned());
+    }
     web_sys::window()?
         .local_storage()
         .ok()??
@@ -386,6 +392,10 @@ pub fn storage_get(key: &str) -> Option<String> {
 /// browser refused it, `full` when its quota for the page is full
 /// (#1414).
 pub fn storage_set(key: &str, value: &str) -> Result<(), bool> {
+    if crate::webos::enabled() {
+        WORKSPACE_STORAGE.with(|storage| storage.borrow_mut().insert(key.to_owned(), value.to_owned()));
+        return Ok(());
+    }
     let Some(Ok(Some(s))) = web_sys::window().map(|w| w.local_storage()) else {
         return Err(false);
     };
@@ -394,6 +404,10 @@ pub fn storage_set(key: &str, value: &str) -> Result<(), bool> {
 
 /// Remove a value from the browser's local storage.
 pub fn storage_remove(key: &str) {
+    if crate::webos::enabled() {
+        WORKSPACE_STORAGE.with(|storage| storage.borrow_mut().remove(key));
+        return;
+    }
     if let Some(Ok(Some(s))) = web_sys::window().map(|w| w.local_storage()) {
         let _ = s.remove_item(key);
     }
@@ -715,10 +729,13 @@ fn navigator_text(window: &web_sys::Window, key: &str) -> String {
 /// Start the editor on the page's `<canvas id="tracedraw">`.
 pub fn start() {
     eframe::WebLogger::init(log::LevelFilter::Info).ok();
-    backups::install();
     kept::install();
-    // The fonts added in the Font Manager at earlier visits (#1400).
-    stored_fonts::load();
+    if !crate::webos::enabled() {
+        backups::install();
+        // The fonts added in the Font Manager at earlier visits (#1400).
+        stored_fonts::load();
+        load_font_list();
+    }
     guard_shortcuts();
     watch_chorded_right_press();
     watch_pasted_files();
@@ -726,7 +743,6 @@ pub fn start() {
     register_fonts();
     tracedraw_text::install();
     tracedraw_io::emf::install();
-    load_font_list();
     wasm_bindgen_futures::spawn_local(async {
         let Some(document) = web_sys::window().and_then(|w| w.document()) else {
             return;
@@ -738,8 +754,8 @@ pub fn start() {
             log::error!("no <canvas id=\"tracedraw\"> on the page");
             return;
         };
-        let result = eframe::WebRunner::new()
-            .start(
+        let runner = eframe::WebRunner::new();
+        let result = runner.start(
                 canvas,
                 eframe::WebOptions::default(),
                 Box::new(|cc| {
@@ -748,6 +764,9 @@ pub fn start() {
                 }),
             )
             .await;
+        if result.is_ok() {
+            crate::webos::connect(runner);
+        }
         if let Some(loading) = document.get_element_by_id("loading") {
             match &result {
                 Ok(()) => loading.remove(),
@@ -763,6 +782,7 @@ pub fn start() {
                     if let Some(bar) = document.get_element_by_id("loading-bar") {
                         bar.set_attribute("fill", "#e0533d").ok();
                     }
+                    let _ = loading.set_attribute("data-start-error", "");
                     match document.get_element_by_id("loading-error") {
                         Some(error) => {
                             error.set_inner_html(&escape_html(&text));
@@ -1207,6 +1227,10 @@ pub mod kept {
 
     /// Read the database.
     pub fn install() {
+        if crate::webos::enabled() {
+            READY.with(|ready| ready.set(true));
+            return;
+        }
         wasm_bindgen_futures::spawn_local(async {
             match super::backups::open(DATABASE_NAME, STORE).await {
                 Ok(db) => {
@@ -1248,6 +1272,12 @@ pub mod kept {
         done: Option<Box<dyn FnOnce()>>,
     ) -> bool {
         VALUES.with(|v| v.borrow_mut().insert(key.to_string(), bytes.to_vec()));
+        if crate::webos::enabled() {
+            if let Some(done) = done {
+                done();
+            }
+            return true;
+        }
         let started = DATABASE.with(|d| {
             let d = d.borrow();
             let Some(db) = d.as_ref() else {
@@ -1352,6 +1382,9 @@ pub mod stored_fonts {
 
     /// Keep the font `bytes` under `name`.
     pub fn save(name: &Path, bytes: Vec<u8>) {
+        if crate::webos::enabled() {
+            return;
+        }
         let key = name.display().to_string();
         super::request_persistence();
         write(key.clone(), move |store| {
@@ -1364,6 +1397,9 @@ pub mod stored_fonts {
 
     /// Forget the font kept under `name`.
     pub fn remove(name: &Path) {
+        if crate::webos::enabled() {
+            return;
+        }
         let key = name.display().to_string();
         write(key.clone(), move |store| {
             store.delete(&JsValue::from_str(&key)).map(|_| ())
