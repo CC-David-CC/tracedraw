@@ -709,14 +709,16 @@ fn news(ui: &mut Ui) -> Option<String> {
                     .default_open(i == 0)
                     .show(ui, |ui| {
                         ui.add(egui::Label::new(tr(r.body)).selectable(true));
-                        ui.add_space(2.0);
-                        let url = release_page(r.version);
-                        if ui
-                            .link(tr("welcome.news.more"))
-                            .on_hover_text(&url)
-                            .clicked()
-                        {
-                            open = Some(url);
+                        if !crate::files::webos_hosted() {
+                            ui.add_space(2.0);
+                            let url = release_page(r.version);
+                            if ui
+                                .link(tr("welcome.news.more"))
+                                .on_hover_text(&url)
+                                .clicked()
+                            {
+                                open = Some(url);
+                            }
                         }
                     });
             }

@@ -22,6 +22,15 @@ pub const HOME: &str = "index";
 /// The address of `topic` in `lang` (an interface language code, such as
 /// "pt-BR"); an unknown language opens the English Help.
 pub fn url_in(topic: &str, lang: &str) -> String {
+    let base = if crate::files::webos_hosted() {
+        "./help/"
+    } else {
+        BASE
+    };
+    help_url(base, topic, lang)
+}
+
+fn help_url(base: &str, topic: &str, lang: &str) -> String {
     let lang = if crate::i18n::LANGUAGES.iter().any(|(c, _)| *c == lang) {
         lang
     } else {
@@ -33,8 +42,8 @@ pub fn url_in(topic: &str, lang: &str) -> String {
     };
     let page = if page.is_empty() { HOME } else { page };
     match anchor {
-        Some(a) => format!("{BASE}{lang}/{page}.html#{a}"),
-        None => format!("{BASE}{lang}/{page}.html"),
+        Some(a) => format!("{base}{lang}/{page}.html#{a}"),
+        None => format!("{base}{lang}/{page}.html"),
     }
 }
 
@@ -512,6 +521,14 @@ mod tests {
 
     fn page_path(lang: &str, page: &str) -> PathBuf {
         help_dir().join(lang).join(format!("{page}.md"))
+    }
+
+    #[test]
+    fn hosted_help_uses_the_bundled_manual_and_preserves_the_topic_anchor() {
+        assert_eq!(
+            help_url("./help/", "color/fills#mesh-fill", "pt-BR"),
+            "./help/pt-BR/color/fills.html#mesh-fill"
+        );
     }
 
     #[test]

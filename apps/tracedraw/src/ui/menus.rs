@@ -5366,7 +5366,7 @@ fn help_menu(app: &mut App, ui: &mut Ui) {
         app.highlight_whats_new = !app.highlight_whats_new;
     }
     sep(ui);
-    if item(ui, "menu.help.updates", "", true) {
+    if !crate::files::webos_hosted() && item(ui, "menu.help.updates", "", true) {
         app.check_for_updates(Some(ui.ctx().clone()));
     }
     if item(ui, "menu.help.benchmark", "", true) {
@@ -5376,10 +5376,10 @@ fn help_menu(app: &mut App, ui: &mut Ui) {
         app.dialog = Dialog::Options;
         app.options_page = crate::ui::dialogs::OptionsPage::General;
     }
-    if item(ui, "menu.help.community", "", true) {
+    if !crate::files::webos_hosted() && item(ui, "menu.help.community", "", true) {
         app.open_url("https://github.com/tracedraw/tracedraw/discussions");
     }
-    if item(ui, "menu.help.support", "", true) {
+    if !crate::files::webos_hosted() && item(ui, "menu.help.support", "", true) {
         app.open_url("https://github.com/tracedraw/tracedraw/issues");
     }
     sep(ui);

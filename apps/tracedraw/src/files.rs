@@ -39,6 +39,18 @@ thread_local! {
 /// True in the browser build: no file system, downloads instead of saves.
 pub const WEB: bool = cfg!(target_arch = "wasm32");
 
+/// The WebOS host enables its workspace bridge after starting the browser app.
+pub(crate) fn webos_hosted() -> bool {
+    #[cfg(target_arch = "wasm32")]
+    {
+        crate::webos::enabled()
+    }
+    #[cfg(not(target_arch = "wasm32"))]
+    {
+        false
+    }
+}
+
 /// The browser's auto-backup folder: the session markers live in the
 /// page's local storage and the backups in its IndexedDB database
 /// (`web::backups`), and [`read`], [`write_creating`],

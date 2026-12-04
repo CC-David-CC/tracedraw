@@ -1597,7 +1597,10 @@ enum DesktopChoice {
 /// The buttons of a browser-version message about the desktop app, with
 /// their labels: OK, the downloads and, when the browser runs on Windows,
 /// the Microsoft Store.
-fn desktop_choices(windows: bool) -> Vec<(String, DesktopChoice)> {
+fn desktop_choices(windows: bool, hosted: bool) -> Vec<(String, DesktopChoice)> {
+    if hosted {
+        return vec![(tr("dialog.ok"), DesktopChoice::Close)];
+    }
     let mut choices = vec![
         (tr("dialog.ok"), DesktopChoice::Close),
         (tr("web.notice_download"), DesktopChoice::Downloads),
@@ -1635,8 +1638,9 @@ fn desktop_message_text(text: &str, windows: bool) -> String {
 /// other buttons open the downloads or, on Windows, the Microsoft Store.
 /// Its close button and Esc only close it.
 fn desktop_app_message(app: &mut App, ctx: &egui::Context, text: &str, close: &mut bool) {
-    let windows = browser_on_windows();
-    let choices = desktop_choices(windows);
+    let hosted = crate::files::webos_hosted();
+    let windows = !hosted && browser_on_windows();
+    let choices = desktop_choices(windows, hosted);
     let labels: Vec<&str> = choices.iter().map(|(l, _)| l.as_str()).collect();
     let Some(i) = crate::ui::chrome::message_box_closing_with(
         ctx,
@@ -3006,7 +3010,7 @@ pub fn show(app: &mut App, ctx: &Context) {
             let ok = tr("dialog.ok");
             let report = tr("notes.report");
             // Unread objects: a way to send the file in.
-            let buttons: Vec<&str> = if notes.unread > 0 {
+            let buttons: Vec<&str> = if notes.unread > 0 && !crate::files::webos_hosted() {
                 vec![&ok, &report]
             } else {
                 vec![&ok]
@@ -10602,7 +10606,7 @@ mod desktop_message_tests {
     #[test]
     fn the_store_button_is_offered_on_windows_only() {
         let kinds = |w| {
-            desktop_choices(w)
+            desktop_choices(w, false)
                 .into_iter()
                 .map(|(_, c)| c)
                 .collect::<Vec<_>>()
@@ -10621,11 +10625,19 @@ mod desktop_message_tests {
         );
         for (code, _) in crate::i18n::LANGUAGES {
             crate::i18n::with_thread_language(code, || {
-                let choices = desktop_choices(true);
+                let choices = desktop_choices(true, false);
                 let store = &choices[2].0;
                 assert!(store.contains("Microsoft Store"), "{code}: {store}");
                 assert_ne!(store, &choices[1].0, "{code}");
             });
+        }
+    }
+
+    #[test]
+    fn hosted_desktop_notice_has_only_an_acknowledgement() {
+        for windows in [true, false] {
+            let choices = desktop_choices(windows, true);
+            assert_eq!(choices, [(tr("dialog.ok"), DesktopChoice::Close)]);
         }
     }
 
