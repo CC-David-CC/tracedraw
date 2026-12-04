@@ -13,7 +13,8 @@ exactly as the app does. `{#id}` after a heading gives it a stable anchor,
 the same in every language. Standard library only; no network.
 
 --partial skips listed pages not written yet; --lang=en,pt-BR builds only
-those languages (both for checking work in progress).
+those languages (both for checking work in progress). --webos keeps links to
+the browser version and release history inside the hosted workspace.
 
 Fails (exit 1) on a broken link, an unknown label key or a page that is
 listed but missing in English. See docs/behavior/help.md.
@@ -132,10 +133,11 @@ def join_lines(parts):
 
 
 class Page:
-    def __init__(self, path, lang, md, table, en_table, fallback):
+    def __init__(self, path, lang, md, table, en_table, fallback, hosted=False):
         self.path = path
         self.lang = lang
         self.fallback = fallback
+        self.hosted = hosted
         self.table = table
         self.en = en_table
         self.title = path
@@ -187,6 +189,13 @@ class Page:
 
         def link(m):
             text, href = m.group(1), m.group(2)
+            if self.hosted:
+                if href.rstrip("/") == "https://tracedraw.github.io/tracedraw":
+                    return keep(finish(text))
+                if href == "https://github.com/tracedraw/tracedraw/blob/main/CHANGELOG.md":
+                    directory = os.path.dirname(os.path.join(self.lang, self.path))
+                    local = os.path.relpath("CHANGELOG.txt", directory).replace(os.sep, "/")
+                    return keep('<a href="%s">%s</a>' % (local, finish(text)))
             if re.match(r"^[a-z]+:", href):
                 return keep('<a href="%s" rel="noopener">%s</a>' % (html.escape(href), finish(text)))
             target, _, anchor = href.partition("#")
@@ -483,7 +492,7 @@ def esc(s):
     return html.escape(s, quote=True)
 
 
-def build(help_dir, lang_dir, out_dir):
+def build(help_dir, lang_dir, out_dir, hosted=False):
     langs = languages()
     if ONLY:
         langs = [l for l in langs if l[0] in ONLY]
@@ -514,6 +523,8 @@ def build(help_dir, lang_dir, out_dir):
     if os.path.isdir(out_dir):
         shutil.rmtree(out_dir)
     os.makedirs(out_dir)
+    if hosted:
+        shutil.copyfile(os.path.join(ROOT, "CHANGELOG.md"), os.path.join(out_dir, "CHANGELOG.txt"))
     with open(os.path.join(out_dir, "help.css"), "w", encoding="utf-8") as f:
         f.write(CSS.strip() + "\n")
     with open(os.path.join(out_dir, "help.js"), "w", encoding="utf-8") as f:
@@ -541,7 +552,7 @@ def build(help_dir, lang_dir, out_dir):
             else:
                 translated += 1
             md = open(src, encoding="utf-8").read()
-            pages[p] = Page(p, code, md, en_table if fallback else table, en_table, fallback)
+            pages[p] = Page(p, code, md, en_table if fallback else table, en_table, fallback, hosted)
         stats[code] = translated
         # Links, anchors and images.
         for p, pg in pages.items():
@@ -705,7 +716,11 @@ location.replace(pick+"/index.html"+location.hash);})();
 def main():
     global PARTIAL
     args = []
+    hosted = False
     for a in sys.argv[1:]:
+        if a == "--webos":
+            hosted = True
+            continue
         if a == "--partial":
             PARTIAL = True
         elif a.startswith("--lang="):
@@ -715,7 +730,7 @@ def main():
     help_dir = args[0] if len(args) > 0 else os.path.join(ROOT, "docs/help")
     lang_dir = args[1] if len(args) > 1 else os.path.join(ROOT, "apps/tracedraw/lang")
     out_dir = args[2] if len(args) > 2 else os.path.join(ROOT, "site/help")
-    result = build(help_dir, lang_dir, out_dir)
+    result = build(help_dir, lang_dir, out_dir, hosted)
     if ERRORS:
         for e in ERRORS[:200]:
             print("error:", e, file=sys.stderr)

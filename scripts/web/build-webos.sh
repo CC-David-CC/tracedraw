@@ -14,7 +14,7 @@ wasm-bindgen --target web --no-typescript --out-dir "$out" \
 wasm-opt -Oz --strip-debug --strip-producers \
     "$out/tracedraw_bg.wasm" -o "$out/tracedraw_bg.wasm"
 cp web/webos/{index.html,workspace.mjs} "$out/"
-python3 web/help_site.py docs/help apps/tracedraw/lang "$out/help"
+python3 web/help_site.py --webos docs/help apps/tracedraw/lang "$out/help"
 cp ATTRIBUTION.md web/FONTS.md apps/tracedraw/assets/fonts/Selawik-OFL.txt "$out/notices/"
 cp apps/tracedraw/assets/fonts/trace/FONTS.md "$out/notices/trace-fonts.md"
 cp apps/tracedraw/assets/fonts/trace/OFL.txt "$out/notices/trace-fonts-OFL.txt"
