@@ -13,6 +13,7 @@ full, row-by-row status.
 - Objects panel: Collapse All Layers also closes the guidelines rows, the master page's included (#5800).
 - Pattern folder (Edit Fill and the Properties panel): a click on a picture's thumbnail chooses it, as a click on its name does (#5966).
 
+- Variable outlines: a mitred corner on a width node comes to the point where its two slanted edges meet, so the edges no longer bend at the corner, and the outline round tight curves stays smooth when zoomed in close instead of showing straight pieces (#5065).
 - Color Styles: New from selection makes a style for each fill and outline colour of the selected objects, also inside groups, and New gradient shows the harmony it made (#6020, #6021).
 - Color Styles: changing a harmony together with the wheel or the Hue, Saturation and Brightness sliders keeps the colours apart and gives them back exactly when dragged back; harmony rules apply to the harmony picked whole and keep its extra colours as shades; objects held over the panel no longer scroll the drawing (#6022, #6023, #6024).
 - .cdr import: extrusions are read and drawn (they opened flat), perspective shadows hanging from an object's left or right edge open upright where they belong instead of mirrored under it, and a clip frame bent by an envelope shows its contents only inside its letters as bent, with an envelope that keeps the frame of the letters it was first put on (#5999).
