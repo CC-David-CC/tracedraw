@@ -6,6 +6,7 @@ full, row-by-row status.
 
 ## Unreleased
 
+- .cdr save (version 16 and later): a gradient on a mirrored object keeps its direction in other programs that open the file; its angle was written as on the page, so a fill on an object flipped upside down ran the other way there (#6055).
 - .cdr save (version 16 and later): an object's uniform transparency stays transparent in other programs that open the file; its record named the object's own fill, so they showed the object opaque (#6053).
 - Page curl effect: only the picture's own pixels curl; on a picture turned or cut out inside its box, or an image layer smaller than the image, the curl was painted opaque over the clear corner as well (#5980).
 - Calligraphic outlines (a nib stretched or turned) follow a small curve closely: round a circle 10 mm across they showed as a polygon of about two dozen sides when zoomed in (#6057).
